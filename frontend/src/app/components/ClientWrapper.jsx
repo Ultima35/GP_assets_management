@@ -2,11 +2,13 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import Sidebar from "./Sidebar";
-import Navbar from "./Navbar";
-import Footer from "./Footer";
-import { getToken, getUserContext, isSessionExpired, logoutUser } from "../lib/authService";
+import dynamic from "next/dynamic";
+import { getToken, getUserContext, isSessionExpired, logoutUser, syncAuthCookie } from "../lib/authService";
 import { Loader2 } from "lucide-react";
+
+const Sidebar = dynamic(() => import("./Sidebar"), { ssr: false });
+const Navbar = dynamic(() => import("./Navbar"), { ssr: false });
+const Footer = dynamic(() => import("./Footer"), { ssr: false });
 
 export default function ClientWrapper({ children }) {
   const pathname = usePathname();
@@ -29,14 +31,20 @@ export default function ClientWrapper({ children }) {
 
     // Jika tidak ada token dan bukan halaman auth, redirect ke login
     if (!token && !isAuthPage) {
+      syncAuthCookie(false);
       router.replace("/auth");
       return;
     }
 
-    // Jika sudah login dan mencoba masuk halaman auth, redirect ke dashboard
+    // Jika sudah login dan mencoba masuk halaman auth, sinkronkan cookie lalu redirect ke dashboard
     if (token && isAuthPage) {
+      syncAuthCookie(true);
       router.replace("/");
       return;
+    }
+
+    if (token) {
+      syncAuthCookie(true);
     }
 
     // Route protection berdasarkan role

@@ -13,7 +13,12 @@ import {
 } from "lucide-react";
 import { getUserContext } from "./lib/authService";
 import { createPortal } from "react-dom";
-import { ResponsivePie } from "@nivo/pie";
+import dynamic from "next/dynamic";
+
+const ResponsivePie = dynamic(
+  () => import("@nivo/pie").then((mod) => mod.ResponsivePie),
+  { ssr: false }
+);
 
 export default function DashboardPage() {
   const router = useRouter();

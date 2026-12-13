@@ -44,10 +44,11 @@ api.interceptors.response.use(
       if (typeof window !== "undefined" && !isDeactivatedModalShown) {
         isDeactivatedModalShown = true;
 
-        // Hapus semua data auth
+        // Hapus semua data auth & sinkronkan cookie proxy
         localStorage.removeItem("token");
         localStorage.removeItem("user");
         localStorage.removeItem("loginAt");
+        document.cookie = "gp_auth=; path=/; max-age=0; SameSite=Lax";
 
         // Buat overlay modal dengan desain UI yang sesuai project
         const overlay = document.createElement("div");
@@ -109,7 +110,7 @@ api.interceptors.response.use(
 
         // Redirect saat tombol diklik
         document.getElementById("deactivated-logout-btn").addEventListener("click", () => {
-          window.location.href = "/login";
+          window.location.href = "/auth";
         });
       }
     }

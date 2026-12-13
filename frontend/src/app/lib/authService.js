@@ -1,5 +1,3 @@
-import axios from "axios";
-
 const getAuthURL = () => {
   if (process.env.NEXT_PUBLIC_API_URL) {
     return `${process.env.NEXT_PUBLIC_API_URL.replace(/\/$/, '')}/auth`;
@@ -13,25 +11,46 @@ const getAuthURL = () => {
 const getAPI = () => getAuthURL();
 
 const SESSION_DURATION = 8 * 60 * 60 * 1000; // 8 jam dalam milidetik
+const SESSION_MAX_AGE_SEC = 8 * 60 * 60;
+const AUTH_COOKIE_NAME = "gp_auth";
+
+export const syncAuthCookie = (active) => {
+  if (typeof document === "undefined") return;
+  const secureAttr = typeof window !== "undefined" && window.location.protocol === "https:" ? "; Secure" : "";
+  if (active) {
+    document.cookie = `${AUTH_COOKIE_NAME}=1; path=/; max-age=${SESSION_MAX_AGE_SEC}; SameSite=Lax${secureAttr}`;
+  } else {
+    document.cookie = `${AUTH_COOKIE_NAME}=; path=/; max-age=0; SameSite=Lax${secureAttr}`;
+  }
+};
+
+const postAuthJson = async (endpoint, payload) => {
+  const url = `${getAPI()}${endpoint}`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data?.message || `Request failed with status code ${res.status}`);
+    err.response = { status: res.status, data };
+    throw err;
+  }
+  return data;
+};
 
 export const registerUser = async (userData) => {
-  try {
-    const response = await axios.post(`${getAPI()}/register`, userData);
-    return response.data;
-  } catch (error) {
-    throw error;
-  }
+  return postAuthJson("/register", userData);
 };
 
 export const loginUser = async (credentials) => {
   try {
-    const url = `${getAPI()}/login`;
-    console.log("Login URL:", url);
-    const response = await axios.post(url, credentials);
-    if (response.data.token) {
-      setAuthToken(response.data.token, response.data.user, response.data.loginAt);
+    const data = await postAuthJson("/login", credentials);
+    if (data.token) {
+      setAuthToken(data.token, data.user, data.loginAt);
     }
-    return response.data;
+    return data;
   } catch (error) {
     console.error("Login request failed:", error.message, "URL:", `${getAPI()}/login`);
     throw error;
@@ -43,6 +62,7 @@ export const logoutUser = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     localStorage.removeItem("loginAt");
+    syncAuthCookie(false);
   }
 };
 
@@ -51,6 +71,7 @@ export const setAuthToken = (token, user, loginAt) => {
     localStorage.setItem("token", token);
     localStorage.setItem("user", JSON.stringify(user));
     localStorage.setItem("loginAt", String(loginAt || Date.now()));
+    syncAuthCookie(true);
   }
 };
 
